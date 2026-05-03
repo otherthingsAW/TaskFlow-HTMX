@@ -28,7 +28,7 @@ def create_activity(
     activity = Activity(
         user_id=user.id,
         card_id=card.id if card else None,
-        activity_type=activity_type,
+        activity_type=activity_type.value,
         description=description,
         old_status=old_status,
         new_status=new_status,
@@ -76,6 +76,8 @@ def create_card(
             detail="目标泳道不存在"
         )
     
+    status_value = card_data.status.value if hasattr(card_data.status, 'value') else card_data.status
+    
     new_card = Card(
         title=card_data.title,
         description=card_data.description,
@@ -84,7 +86,7 @@ def create_card(
         assignee_id=card_data.assignee_id,
         creator_id=current_user.id,
         due_date=card_data.due_date,
-        status=card_data.status
+        status=status_value
     )
     
     db.add(new_card)
@@ -128,6 +130,9 @@ def update_card(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="目标泳道不存在"
             )
+    
+    if 'status' in update_data and hasattr(update_data['status'], 'value'):
+        update_data['status'] = update_data['status'].value
     
     for key, value in update_data.items():
         setattr(card, key, value)
@@ -181,9 +186,11 @@ def move_card(
     old_status = card.status
     old_position = card.position
     
+    target_status_value = move_data.target_status.value if hasattr(move_data.target_status, 'value') else move_data.target_status
+    
     card.list_id = move_data.target_list_id
     card.position = move_data.new_position
-    card.status = move_data.target_status
+    card.status = target_status_value
     
     db.commit()
     db.refresh(card)
@@ -195,7 +202,7 @@ def move_card(
         card=card,
         description=f"将任务卡片从位置 {old_position} 移动到位置 {move_data.new_position}",
         old_status=old_status,
-        new_status=move_data.target_status,
+        new_status=target_status_value,
         old_list_id=old_list_id,
         new_list_id=move_data.target_list_id
     )

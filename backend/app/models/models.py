@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Enum, func
+from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, func, CheckConstraint
 from sqlalchemy.orm import relationship
 from ..database import Base
 import enum
@@ -50,13 +50,29 @@ class UserSettings(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=False)
-    reminder_frequency = Column(Enum(ReminderFrequency), default=ReminderFrequency.DAILY)
+    reminder_frequency = Column(
+        String(20),
+        default=ReminderFrequency.DAILY.value,
+        nullable=False
+    )
     email_notifications = Column(Integer, default=1)
     push_notifications = Column(Integer, default=1)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     user = relationship("User", back_populates="settings")
+
+    __table_args__ = (
+        CheckConstraint(
+            reminder_frequency.in_([
+                ReminderFrequency.NONE.value,
+                ReminderFrequency.INSTANT.value,
+                ReminderFrequency.DAILY.value,
+                ReminderFrequency.WEEKLY.value
+            ]),
+            name='reminder_frequency_check'
+        ),
+    )
 
 
 class List(Base):
@@ -65,11 +81,26 @@ class List(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String(100), nullable=False)
     position = Column(Integer, default=0)
-    status = Column(Enum(CardStatus), default=CardStatus.TODO)
+    status = Column(
+        String(20),
+        default=CardStatus.TODO.value,
+        nullable=False
+    )
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     cards = relationship("Card", back_populates="list", order_by="Card.position")
+
+    __table_args__ = (
+        CheckConstraint(
+            status.in_([
+                CardStatus.TODO.value,
+                CardStatus.IN_PROGRESS.value,
+                CardStatus.DONE.value
+            ]),
+            name='list_status_check'
+        ),
+    )
 
 
 class Card(Base):
@@ -83,7 +114,11 @@ class Card(Base):
     assignee_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     creator_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     due_date = Column(DateTime, nullable=True)
-    status = Column(Enum(CardStatus), default=CardStatus.TODO)
+    status = Column(
+        String(20),
+        default=CardStatus.TODO.value,
+        nullable=False
+    )
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -92,6 +127,17 @@ class Card(Base):
     creator = relationship("User", back_populates="created_cards", foreign_keys=[creator_id])
     activities = relationship("Activity", back_populates="card")
 
+    __table_args__ = (
+        CheckConstraint(
+            status.in_([
+                CardStatus.TODO.value,
+                CardStatus.IN_PROGRESS.value,
+                CardStatus.DONE.value
+            ]),
+            name='card_status_check'
+        ),
+    )
+
 
 class Activity(Base):
     __tablename__ = "activities"
@@ -99,13 +145,28 @@ class Activity(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     card_id = Column(Integer, ForeignKey("cards.id"), nullable=True)
-    activity_type = Column(Enum(ActivityType), nullable=False)
+    activity_type = Column(String(50), nullable=False)
     description = Column(Text, nullable=True)
-    old_status = Column(Enum(CardStatus), nullable=True)
-    new_status = Column(Enum(CardStatus), nullable=True)
+    old_status = Column(String(20), nullable=True)
+    new_status = Column(String(20), nullable=True)
     old_list_id = Column(Integer, nullable=True)
     new_list_id = Column(Integer, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
 
     user = relationship("User", back_populates="activities")
     card = relationship("Card", back_populates="activities")
+
+    __table_args__ = (
+        CheckConstraint(
+            activity_type.in_([
+                ActivityType.CARD_CREATED.value,
+                ActivityType.CARD_UPDATED.value,
+                ActivityType.CARD_MOVED.value,
+                ActivityType.CARD_DELETED.value,
+                ActivityType.LIST_CREATED.value,
+                ActivityType.LIST_UPDATED.value,
+                ActivityType.LIST_DELETED.value
+            ]),
+            name='activity_type_check'
+        ),
+    )

@@ -40,10 +40,12 @@ def create_list(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
+    status_value = list_data.status.value if hasattr(list_data.status, 'value') else list_data.status
+    
     new_list = ListModel(
         title=list_data.title,
         position=list_data.position,
-        status=list_data.status
+        status=status_value
     )
     
     db.add(new_list)
@@ -68,6 +70,10 @@ def update_list(
         )
     
     update_data = list_data.model_dump(exclude_unset=True)
+    
+    if 'status' in update_data and hasattr(update_data['status'], 'value'):
+        update_data['status'] = update_data['status'].value
+    
     for key, value in update_data.items():
         setattr(list_obj, key, value)
     
